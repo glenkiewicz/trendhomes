@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 const legacyRedirects: Array<{ source: string; destination: string }> = [
   { source: "/okna-sanok", destination: "/produkty/okna" },
   { source: "/okna-sanok/aluminiowe", destination: "/produkty/okna-aluminiowe" },
+  { source: "/okna-sanok/stalowe-industrialne", destination: "/produkty/okna-stalowe" },
   { source: "/okna-sanok/pcv/aluplast", destination: "/produkty/okna" },
   { source: "/okna-sanok/pcv/salamnder", destination: "/produkty/okna" },
   { source: "/okna-sanok/pcv/gealan", destination: "/produkty/okna" },
@@ -19,14 +20,28 @@ const legacyRedirects: Array<{ source: string; destination: string }> = [
   { source: "/2019/02/15/witaj-swiecie", destination: "/blog" },
   { source: "/2019/04/20/otwarcie-nowego-salonu", destination: "/blog" },
   { source: "/trendhomes", destination: "/" },
+  { source: "/stalowe", destination: "/produkty/drzwi-stalowe" },
+];
+
+// Catch-all dla starych URLi z WordPressa spoza listy — muszą być po regułach szczegółowych.
+const legacyPatternRedirects: Array<{ source: string; destination: string }> = [
+  { source: "/okna-sanok/aluminiowe/:path*", destination: "/produkty/okna-aluminiowe" },
+  { source: "/okna-sanok/:path*", destination: "/produkty/okna" },
+  { source: "/stolarka-aluminiowa/:path*", destination: "/stolarka-dla-biznesu" },
+  { source: "/plisy-rolety/:path*", destination: "/produkty/rolety" },
+  { source: "/drzwi-produkcja/:path*", destination: "/produkty/drzwi" },
+  { source: "/:y(19\\d{2}|20\\d{2})/:m(\\d{2})/:d(\\d{2})/:slug*", destination: "/blog" },
 ];
 
 const nextConfig: NextConfig = {
   async redirects() {
-    return legacyRedirects.flatMap(({ source, destination }) => [
-      { source, destination, permanent: true },
-      { source: `${source}/`, destination, permanent: true },
-    ]);
+    return [
+      ...legacyRedirects.flatMap(({ source, destination }) => [
+        { source, destination, permanent: true },
+        { source: `${source}/`, destination, permanent: true },
+      ]),
+      ...legacyPatternRedirects.map((r) => ({ ...r, permanent: true })),
+    ];
   },
   images: {
     // Custom loader = direct URL bez Vercel /_next/image proxy.

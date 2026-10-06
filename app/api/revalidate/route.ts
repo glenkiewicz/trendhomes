@@ -1,5 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
+import { pingIndexNow } from "../../lib/indexnow";
 
 type StrapiWebhookPayload = {
   event: string;
@@ -18,6 +19,9 @@ const CACHE_PROFILE = "default";
 function invalidateTag(tag: string) {
   revalidateTag(tag, CACHE_PROFILE);
 }
+
+/** Zdarzenia, przy których publiczna treść faktycznie się zmienia (bez zapisów szkiców). */
+const INDEXNOW_EVENTS = new Set(["entry.publish", "entry.unpublish", "entry.delete"]);
 
 export async function POST(req: NextRequest) {
   const secret =
@@ -45,19 +49,26 @@ export async function POST(req: NextRequest) {
   const slug = body.entry?.slug;
   const model = body.model;
 
+  // Publiczne strony zmienione tym zdarzeniem — trafiają też do IndexNow.
+  const changedPaths: string[] = [];
+  const revalidatePage = (path: string) => {
+    revalidatePath(path);
+    changedPaths.push(path);
+  };
+
   switch (model) {
     case "article":
       invalidateTag("articles");
-      revalidatePath("/blog");
+      revalidatePage("/blog");
       if (slug) {
         invalidateTag(`article:${slug}`);
-        revalidatePath(`/blog/${slug}`);
+        revalidatePage(`/blog/${slug}`);
       }
       break;
 
     case "category":
       invalidateTag("articles");
-      revalidatePath("/blog");
+      revalidatePage("/blog");
       break;
 
     case "product-system": {
@@ -65,28 +76,28 @@ export async function POST(req: NextRequest) {
       const base = body.entry?.productType === "wooden"
         ? "/produkty/okna-drewniane"
         : "/produkty/okna";
-      revalidatePath(base);
+      revalidatePage(base);
       if (slug) {
         invalidateTag(`product:${slug}`);
-        revalidatePath(`${base}/${slug}`);
+        revalidatePage(`${base}/${slug}`);
       }
       break;
     }
 
     case "realization":
       invalidateTag("realizations");
-      revalidatePath("/realizacje");
+      revalidatePage("/realizacje");
       break;
 
     case "review":
       invalidateTag("reviews");
-      revalidatePath("/opinie");
-      revalidatePath("/");
+      revalidatePage("/opinie");
+      revalidatePage("/");
       break;
 
     case "home-page":
       invalidateTag("home");
-      revalidatePath("/");
+      revalidatePage("/");
       break;
 
     case "global-settings":
@@ -96,11 +107,11 @@ export async function POST(req: NextRequest) {
       break;
 
     case "page":
-      if (slug) revalidatePath(`/${slug}`);
+      if (slug) revalidatePage(`/${slug}`);
       break;
 
     case "product-category-page":
-      if (slug) revalidatePath(`/produkty/${slug}`);
+      if (slug) revalidatePage(`/produkty/${slug}`);
       break;
 
     default:
@@ -108,6 +119,10 @@ export async function POST(req: NextRequest) {
   }
 
   revalidatePath("/sitemap.xml");
+
+  if (INDEXNOW_EVENTS.has(body.event)) {
+    after(() => pingIndexNow(changedPaths));
+  }
 
   return NextResponse.json({
     ok: true,

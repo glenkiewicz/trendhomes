@@ -29,10 +29,10 @@ const FORM = {
   privacyLink: "Polityce Prywatności",
   submitButton: "Wyślij zapytanie",
   sendingButton: "Wysyłanie...",
-  successTitle: "Wiadomość wysłana!",
-  successDescription: "Odpowiemy najszybciej jak to możliwe.",
-  successButton: "Wyślij kolejną wiadomość",
 };
+
+/** Strona podziękowania — osobny URL do pomiaru konwersji w Analytics. */
+const THANK_YOU_PATH = "/dziekujemy";
 
 const COPY = {
   heading: ["Skontaktuj się", "z Nami"],
@@ -46,14 +46,15 @@ const COPY = {
 };
 
 export default function ContactSection({ global }: { global: StrapiGlobalSettings }) {
-  const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
   const [serverError, setServerError] = useState("");
 
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<ContactFormData>({
+  const { register, handleSubmit, formState: { errors } } = useForm<ContactFormData>({
     resolver: zodResolver(contactSchema),
     defaultValues: { name: "", email: "", phone: "", postalCode: "", category: "", message: "" },
   });
 
+  // Wywoływane przez handleSubmit dopiero po przejściu walidacji — błędy walidacji nie przekierowują.
   const onSubmit = async (data: ContactFormData) => {
     setStatus("sending");
     setServerError("");
@@ -63,12 +64,14 @@ export default function ContactSection({ global }: { global: StrapiGlobalSetting
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
-      if (!res.ok) {
-        const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success !== true) {
         throw new Error(json.error || "Błąd serwera");
       }
-      setStatus("success");
-      reset();
+      // Przekierowanie tylko po potwierdzeniu wysyłki z backendu. Pełne przeładowanie (nie router.push),
+      // żeby GTM zawsze zarejestrował odsłonę /dziekujemy. Status zostaje "sending" — przycisk
+      // jest zablokowany do czasu zmiany strony.
+      window.location.assign(THANK_YOU_PATH);
     } catch (err) {
       setServerError(err instanceof Error ? err.message : "Wystąpił nieoczekiwany błąd");
       setStatus("error");
@@ -180,116 +183,103 @@ export default function ContactSection({ global }: { global: StrapiGlobalSetting
           </div>
 
           <div>
-            {status === "success" ? (
-              <div className="flex flex-col items-center justify-center gap-4 rounded-lg bg-green-50 p-8 text-center">
-                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="2">
-                  <path d="M20 6L9 17l-5-5" />
-                </svg>
-                <p className="text-lg font-bold text-green-700">{FORM.successTitle}</p>
-                <p className="text-dark/70">{FORM.successDescription}</p>
-                <button type="button" onClick={() => setStatus("idle")} className="btn-pink mt-2 h-[42px] px-6 text-sm">
-                  {FORM.successButton}
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-                <div>
-                  <input
-                    type="text"
-                    placeholder={FORM.placeholders.name}
-                    {...register("name")}
-                    className={`${inputBase} ${errors.name ? inputError : ""}`}
-                  />
-                  {errors.name && <p className="mt-1 text-xs text-red-500">{errors.name.message}</p>}
-                </div>
-
-                <div>
-                  <input
-                    type="email"
-                    placeholder={FORM.placeholders.email}
-                    {...register("email")}
-                    className={`${inputBase} ${errors.email ? inputError : ""}`}
-                  />
-                  {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email.message}</p>}
-                </div>
-
-                <input type="tel" placeholder={FORM.placeholders.phone} {...register("phone")} className={inputBase} />
-
+            <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
+              <div>
                 <input
                   type="text"
-                  placeholder={FORM.placeholders.postalCode}
-                  {...register("postalCode")}
-                  className={inputBase}
+                  placeholder={FORM.placeholders.name}
+                  {...register("name")}
+                  className={`${inputBase} ${errors.name ? inputError : ""}`}
                 />
+                {errors.name && <p className="mt-1 text-xs text-red-500">{errors.name.message}</p>}
+              </div>
 
-                <div>
-                  <div className="relative">
-                    <select
-                      {...register("category")}
-                      className={`h-[42px] w-full appearance-none border border-dark/15 bg-white px-5 pr-10 text-sm text-dark outline-none focus:ring-1 focus:ring-pink ${errors.category ? inputError : ""}`}
-                    >
-                      <option value="">{FORM.placeholders.categoryDefault}</option>
-                      {FORM.categories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                    <svg
-                      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-pink"
-                      width="14"
-                      height="14"
-                      viewBox="0 0 14 14"
-                      fill="none"
-                    >
-                      <path d="M3 5L7 9L11 5" stroke="currentColor" strokeWidth="1.5" />
-                    </svg>
-                  </div>
-                  {errors.category && <p className="mt-1 text-xs text-red-500">{errors.category.message}</p>}
-                </div>
+              <div>
+                <input
+                  type="email"
+                  placeholder={FORM.placeholders.email}
+                  {...register("email")}
+                  className={`${inputBase} ${errors.email ? inputError : ""}`}
+                />
+                {errors.email && <p className="mt-1 text-xs text-red-500">{errors.email.message}</p>}
+              </div>
 
-                <div>
-                  <textarea
-                    placeholder={FORM.placeholders.message}
-                    rows={7}
-                    {...register("message")}
-                    className={`w-full bg-[#d9d9d9]/50 p-5 text-sm leading-relaxed text-dark outline-none placeholder:text-dark/70 focus:ring-1 focus:ring-pink ${errors.message ? inputError : ""}`}
-                  />
-                  {errors.message && <p className="mt-1 text-xs text-red-500">{errors.message.message}</p>}
-                </div>
+              <input type="tel" placeholder={FORM.placeholders.phone} {...register("phone")} className={inputBase} />
 
-                <p className="text-sm leading-relaxed text-dark">{FORM.infoText}</p>
+              <input
+                type="text"
+                placeholder={FORM.placeholders.postalCode}
+                {...register("postalCode")}
+                className={inputBase}
+              />
 
-                <div>
-                  <label className="flex cursor-pointer items-start gap-3.5">
-                    <input
-                      type="checkbox"
-                      {...register("privacy")}
-                      className="mt-1 size-4 shrink-0 appearance-none border border-pink checked:bg-pink"
-                    />
-                    <span className="text-sm leading-relaxed text-dark">
-                      {FORM.privacyText}{" "}
-                      <a href="/polityka-prywatnosci" className="text-dark underline">
-                        {FORM.privacyLink}
-                      </a>
-                    </span>
-                  </label>
-                  {errors.privacy && <p className="mt-1 text-xs text-red-500">{errors.privacy.message}</p>}
-                </div>
-
-                {serverError && <p className="text-sm text-red-500">{serverError}</p>}
-
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    disabled={status === "sending"}
-                    className="btn-pink h-[55px] w-full px-[34px] text-sm sm:w-auto disabled:opacity-50"
+              <div>
+                <div className="relative">
+                  <select
+                    {...register("category")}
+                    className={`h-[42px] w-full appearance-none border border-dark/15 bg-white px-5 pr-10 text-sm text-dark outline-none focus:ring-1 focus:ring-pink ${errors.category ? inputError : ""}`}
                   >
-                    {status === "sending" ? FORM.sendingButton : FORM.submitButton}
-                  </button>
+                    <option value="">{FORM.placeholders.categoryDefault}</option>
+                    {FORM.categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                  <svg
+                    className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-pink"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 14 14"
+                    fill="none"
+                  >
+                    <path d="M3 5L7 9L11 5" stroke="currentColor" strokeWidth="1.5" />
+                  </svg>
                 </div>
-              </form>
-            )}
+                {errors.category && <p className="mt-1 text-xs text-red-500">{errors.category.message}</p>}
+              </div>
+
+              <div>
+                <textarea
+                  placeholder={FORM.placeholders.message}
+                  rows={7}
+                  {...register("message")}
+                  className={`w-full bg-[#d9d9d9]/50 p-5 text-sm leading-relaxed text-dark outline-none placeholder:text-dark/70 focus:ring-1 focus:ring-pink ${errors.message ? inputError : ""}`}
+                />
+                {errors.message && <p className="mt-1 text-xs text-red-500">{errors.message.message}</p>}
+              </div>
+
+              <p className="text-sm leading-relaxed text-dark">{FORM.infoText}</p>
+
+              <div>
+                <label className="flex cursor-pointer items-start gap-3.5">
+                  <input
+                    type="checkbox"
+                    {...register("privacy")}
+                    className="mt-1 size-4 shrink-0 appearance-none border border-pink checked:bg-pink"
+                  />
+                  <span className="text-sm leading-relaxed text-dark">
+                    {FORM.privacyText}{" "}
+                    <a href="/polityka-prywatnosci" className="text-dark underline">
+                      {FORM.privacyLink}
+                    </a>
+                  </span>
+                </label>
+                {errors.privacy && <p className="mt-1 text-xs text-red-500">{errors.privacy.message}</p>}
+              </div>
+
+              {serverError && <p className="text-sm text-red-500">{serverError}</p>}
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={status === "sending"}
+                  className="btn-pink h-[55px] w-full px-[34px] text-sm sm:w-auto disabled:opacity-50"
+                >
+                  {status === "sending" ? FORM.sendingButton : FORM.submitButton}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       </div>

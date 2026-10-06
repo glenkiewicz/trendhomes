@@ -118,6 +118,44 @@ export function faqJsonLd(items: { question: string; answer: string }[]) {
   };
 }
 
+const FAQ_HEADING = /faq|najczęstsze pytania|często zadawane pytania/i;
+
+function htmlToText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>|<\/(p|li|div)>/gi, " ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Wyciąga pytania z sekcji FAQ w treści artykułu: <h2> z "FAQ"/"Najczęstsze pytania",
+ * potem pary <h3> (pytanie) + treść do kolejnego <h3> (odpowiedź), aż do następnego <h2>.
+ */
+export function extractFaqFromHtml(html: string): { question: string; answer: string }[] {
+  const h2s = [...html.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)];
+  const idx = h2s.findIndex((m) => FAQ_HEADING.test(htmlToText(m[1])));
+  if (idx === -1) return [];
+
+  const start = h2s[idx].index! + h2s[idx][0].length;
+  const end = h2s[idx + 1]?.index ?? html.length;
+
+  return html
+    .slice(start, end)
+    .split(/(?=<h3[^>]*>)/i)
+    .map((chunk) => chunk.match(/^<h3[^>]*>([\s\S]*?)<\/h3>([\s\S]*)$/i))
+    .filter((m): m is RegExpMatchArray => m !== null)
+    .map((m) => ({ question: htmlToText(m[1]), answer: htmlToText(m[2]) }))
+    .filter((it) => it.question && it.answer);
+}
+
 /** Convenience: builds a <script> string for embedding in a page. */
 export function jsonLdScript(data: unknown): string {
   return JSON.stringify(data, null, 0);

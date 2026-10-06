@@ -8,7 +8,13 @@ import {
   formatPlDate,
 } from "../../lib/strapi";
 import { toMetadata } from "../../lib/seo";
-import { articleJsonLd, breadcrumbJsonLd, jsonLdScript } from "../../lib/jsonld";
+import {
+  articleJsonLd,
+  breadcrumbJsonLd,
+  extractFaqFromHtml,
+  faqJsonLd,
+  jsonLdScript,
+} from "../../lib/jsonld";
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://trendhomes.pl";
 
@@ -49,6 +55,8 @@ export default async function BlogPostPage({
   const imageSrc = mediaUrl(article.coverImage, "xlarge");
   const categoryLabel = article.category?.name ?? "Porady";
 
+  const faqItems = extractFaqFromHtml(article.content);
+
   const breadcrumbs = [
     { name: "Strona główna", url: `${SITE_URL}/` },
     { name: "Blog", url: `${SITE_URL}/blog` },
@@ -65,13 +73,19 @@ export default async function BlogPostPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(breadcrumbJsonLd(breadcrumbs)) }}
       />
+      {faqItems.length > 0 && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: jsonLdScript(faqJsonLd(faqItems)) }}
+        />
+      )}
       {/* Hero section with image */}
-      <section className="relative h-[300px] w-full sm:h-[400px] md:h-[500px]">
+      <section className="relative h-[300px] w-full sm:h-[400px] md:h-[clamp(500px,42vw,620px)]">
         <Image
           src={imageSrc}
           alt={article.title}
           fill
-          className="object-cover"
+          className="object-cover object-[50%_38%]"
           priority
         />
         <div className="absolute inset-0 bg-gradient-to-t from-dark/80 via-dark/40 to-dark/10" />
