@@ -19,14 +19,14 @@ import type {
 // dawał http://localhost:1337 stąd ERR_CONNECTION_REFUSED i znikające obrazki.
 // NEXT_PUBLIC_STRAPI_URL jest inlinowane do bundle w build time → klient widzi
 // poprawny Railway URL.
-const STRAPI_URL =
+const STRAPI_URL = (
   process.env.STRAPI_URL ||
   process.env.NEXT_PUBLIC_STRAPI_URL ||
-  "http://localhost:1337";
-const STRAPI_MEDIA_URL =
+  "http://localhost:1337").replace(/\/+$/, "");
+const STRAPI_MEDIA_URL = (
   process.env.NEXT_PUBLIC_STRAPI_URL ||
   process.env.STRAPI_URL ||
-  "http://localhost:1337";
+  "http://localhost:1337").replace(/\/+$/, "");
 const STRAPI_TOKEN = process.env.STRAPI_API_TOKEN;
 
 type Query = Record<string, string | number | boolean | undefined>;

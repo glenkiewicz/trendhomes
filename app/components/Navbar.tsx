@@ -9,7 +9,7 @@ import type { StrapiGlobalSettings, StrapiNavigation } from "../types/strapi";
 const hoverUnderline =
 	"relative after:absolute after:-bottom-1 after:left-1/2 after:h-[2px] after:w-0 after:-translate-x-1/2 after:rounded-full after:bg-pink after:transition-all after:duration-300 after:ease-out hover:after:w-full";
 
-const STRAPI_URL = process.env.NEXT_PUBLIC_STRAPI_URL || "http://127.0.0.1:1337";
+const STRAPI_URL = (process.env.NEXT_PUBLIC_STRAPI_URL || "http://127.0.0.1:1337").replace(/\/+$/, "");
 function mediaUrl(media: { url: string; formats?: Record<string, { url: string }> } | null, format?: "small" | "medium"): string {
 	if (!media) return "";
 	const candidate = format && media.formats?.[format]?.url ? media.formats[format].url : media.url;
